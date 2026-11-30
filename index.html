@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#1747C9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MetroStudent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>MetroStudent</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=32">
+</head>
+<body>
+
+<!-- ======================= BIENVENIDA / REGISTRO ======================= -->
+<section id="registro" class="registro" hidden>
+  <div class="reg-hero">
+    <div class="reg-logo"><img src="icon.svg" alt=""></div>
+    <h1>MetroStudent</h1>
+    <p>Muévete por Santiago sin perder clases. Alertas del Metro en vivo, rutas en Metro y micro, y qué hacer cuando algo falla.</p>
+  </div>
+  <form id="form-registro" class="reg-card" autocomplete="off">
+    <div class="paso-ind"><span class="on"></span><span></span><span></span></div>
+
+    <div class="reg-paso" data-paso="1">
+      <h2>¿Cómo te llamas?</h2>
+      <input id="r-nombre" class="campo-g" placeholder="Tu nombre" maxlength="30">
+      <h2 class="mt">Código de invitación</h2>
+      <p class="sub">MetroStudent es solo para invitados. Pídele el código a quien te invitó.</p>
+      <input id="r-codigo" class="campo-g codigo" placeholder="Ej: METRO-7K2Q" maxlength="20" autocapitalize="characters">
+      <button type="button" class="btn-p" data-sig="2">Continuar</button>
+    </div>
+
+    <div class="reg-paso" data-paso="2" hidden>
+      <h2>¿Dónde estudias?</h2>
+      <p class="sub">Así te avisamos antes de tus clases. Puedes cambiarlo después.</p>
+      <div id="r-u-wrap" class="ac-wrap"></div>
+      <small id="r-u-ok" class="ok-txt"></small>
+      <h2 class="mt">¿Y dónde vives? <span class="opc">(opcional)</span></h2>
+      <div id="r-casa-wrap" class="ac-wrap"></div>
+      <small id="r-casa-ok" class="ok-txt"></small>
+      <div class="fila-btn">
+        <button type="button" class="btn-t" data-sig="1">Atrás</button>
+        <button type="button" class="btn-p" data-sig="3">Continuar</button>
+      </div>
+    </div>
+
+    <div class="reg-paso" data-paso="3" hidden>
+      <h2>¿Qué días tienes clases?</h2>
+      <div class="dias" id="r-dias"></div>
+      <label class="lbl">Hora de entrada habitual <input id="r-hora" type="time" value="08:30" class="campo-g"></label>
+      <p class="sub">Luego puedes poner una hora distinta por día y marcar tus pruebas.</p>
+      <div class="fila-btn">
+        <button type="button" class="btn-t" data-sig="2">Atrás</button>
+        <button type="submit" class="btn-p">Empezar</button>
+      </div>
+    </div>
+  </form>
+  <p class="reg-pie">Datos: metro.cl · Google Maps · OpenStreetMap</p>
+</section>
+
+<!-- ======================= APP ======================= -->
+<section id="app" class="app" hidden>
+  <div id="mapa"></div>
+  <div id="sin-mapa" class="sin-mapa" hidden><b>Mapa no disponible.</b> Revisa la API key en config.js.</div>
+
+  <!-- Buscador -->
+  <div class="top" id="top">
+    <div class="buscar" id="buscar-simple">
+      <button class="buscar-btn" id="abrir-buscador">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.39-1.42 1.42-5.39-5.39A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
+        <span>¿A dónde vas?</span>
+      </button>
+      <button class="avatar" id="btn-perfil" aria-label="Mi perfil"><span id="avatar-ini">?</span></button>
+    </div>
+
+    <div class="planificador" id="planificador" hidden>
+      <div class="plan-cab">
+        <button class="ico-btn" id="cerrar-plan" aria-label="Volver">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
+        </button>
+        <div class="plan-campos">
+          <div class="plan-fila"><span class="pt pt-o"></span><div class="plan-campo" id="campo-desde"></div></div>
+          <div class="plan-fila"><span class="pt pt-d"></span><div class="plan-campo" id="campo-hasta"></div></div>
+        </div>
+        <button class="ico-btn" id="invertir" aria-label="Invertir">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3ZM9 3 5 6.99h3V14h2V6.99h3L9 3Z"/></svg>
+        </button>
+      </div>
+      <div class="plan-opc">
+        <button class="chip-h" id="btn-hora">🕒 <span id="txt-hora">Salir ahora</span> ▾</button>
+        <div class="seg" id="modos">
+          <button data-m="todo" class="on">Todo</button>
+          <button data-m="metro">Ⓜ Metro</button>
+          <button data-m="micro">🚌 Micro</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chips-lugares" id="chips-lugares"></div>
+    <button class="ticker" id="ticker" hidden></button>
+  </div>
+
+  <!-- Botones flotantes -->
+  <div class="fabs" id="fabs">
+    <button class="fab" id="btn-capas" title="Red de Metro" aria-label="Red de Metro">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="m12 16.54-7.38-5.73L3 12.07l9 7 9-7-1.63-1.27L12 16.54ZM12 14l7.36-5.73L21 7l-9-7-9 7 1.63 1.27L12 14Z"/></svg>
+    </button>
+    <button class="fab" id="btn-gps" title="Mi ubicación" aria-label="Mi ubicación">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06ZM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg>
+    </button>
+    <button class="fab fab-rep" id="btn-reportar" title="Reportar" aria-label="Reportar un problema">📣</button>
+  </div>
+
+  <!-- Asistente IA -->
+  <button class="fab-ia" id="btn-ia" aria-label="Asistente MetroStudent"><span class="ia-brillo">✨</span><span>Pregúntame</span></button>
+
+  <!-- Navegación (instrucción actual) -->
+  <div class="nav-banner" id="nav-banner" hidden>
+    <div class="nav-ico" id="nav-ico"></div>
+    <div class="nav-txt"><div class="nav-tit" id="nav-tit"></div><div class="nav-sub" id="nav-sub"></div></div>
+    <div class="nav-flechas"><button id="nav-prev" aria-label="Paso anterior">‹</button><button id="nav-next" aria-label="Paso siguiente">›</button></div>
+  </div>
+
+  <!-- Hoja inferior -->
+  <div class="hoja" id="hoja" data-estado="medio">
+    <div class="asa" id="asa"><span></span></div>
+    <div class="hoja-cont" id="hoja-cont"></div>
+  </div>
+</section>
+
+<!-- ======================= MODALES ======================= -->
+<div id="modal-hora" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>¿Cuándo viajas?</h2>
+    <div class="seg seg-g" id="hora-tipo">
+      <button data-t="ahora" class="on">Salir ahora</button>
+      <button data-t="salir">Salir a las</button>
+      <button data-t="llegar">Llegar a las</button>
+    </div>
+    <div class="fila2" id="hora-campos">
+      <label class="lbl">Día <select id="hora-dia" class="campo-g"></select></label>
+      <label class="lbl">Hora <input id="hora-hh" type="time" class="campo-g" value="08:00"></label>
+    </div>
+    <div class="fila-btn"><button class="btn-t" id="hora-cancelar">Cancelar</button><button class="btn-p" id="hora-ok">Listo</button></div>
+  </div>
+</div>
+
+<div id="modal-perfil" class="modal" hidden>
+  <div class="modal-caja grande">
+    <div class="modal-cab"><h2>Mi perfil</h2><button class="btn-t" id="perfil-cerrar">Cerrar</button></div>
+    <label class="lbl">Nombre <input id="p-nombre" class="campo-g" maxlength="30"></label>
+    <div class="lbl">Universidad / instituto <div id="p-u-wrap" class="ac-wrap"></div><small id="p-u-ok" class="ok-txt"></small></div>
+    <div class="lbl">Casa <div id="p-casa-wrap" class="ac-wrap"></div><small id="p-casa-ok" class="ok-txt"></small></div>
+    <div class="lbl">Mi horario de clases <div class="horario" id="p-horario"></div></div>
+    <label class="lbl">Avisarme antes de salir
+      <select id="p-aviso" class="campo-g">
+        <option value="0">No avisar</option><option value="10">10 min antes</option>
+        <option value="15">15 min antes</option><option value="30">30 min antes</option>
+      </select>
+    </label>
+    <button class="btn-s" id="p-notif">🔔 Activar notificaciones</button>
+    <button class="btn-t" id="p-probar">Enviarme una notificación de prueba</button>
+    <p class="sub" id="p-notif-estado"></p>
+    <div class="fila-btn"><button class="btn-t peligro" id="p-borrar">Borrar mis datos</button><button class="btn-p" id="p-guardar">Guardar</button></div>
+  </div>
+</div>
+
+<div id="modal-reporte" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>📣 ¿Qué está pasando?</h2>
+    <p class="sub">Tu reporte lo ven al instante los demás estudiantes.</p>
+    <div class="rep-ops">
+      <button class="rep-op" data-t="metro_detenido">⛔<span>Metro detenido</span></button>
+      <button class="rep-op" data-t="anden_lleno">👥<span>Andén lleno</span></button>
+      <button class="rep-op" data-t="micro_atrasada">⏳<span>Micro no pasa</span></button>
+      <button class="rep-op" data-t="micro_llena">🚌<span>Micro llena, no para</span></button>
+      <button class="rep-op ok" data-t="normal">✅<span>Ya funciona normal</span></button>
+    </div>
+    <label class="lbl" id="rep-campo-linea">Línea <select id="rep-linea" class="campo-g"></select></label>
+    <label class="lbl" id="rep-campo-micro">Micro <input id="rep-servicio" class="campo-g" placeholder="Ej: 302"></label>
+    <label class="lbl">¿Dónde? <input id="rep-lugar" class="campo-g" placeholder="Ej: estación Los Héroes"></label>
+    <div class="fila-btn"><button class="btn-t" id="rep-cancelar">Cancelar</button><button class="btn-p" id="rep-enviar">Enviar reporte</button></div>
+  </div>
+</div>
+
+<!-- Chat del asistente IA -->
+<div id="chat" class="chat" hidden>
+  <div class="chat-caja">
+    <div class="chat-cab">
+      <div class="chat-av">✨</div>
+      <div class="chat-tit"><b>Asistente MetroStudent</b><small id="chat-estado">Conoce tus clases, tu ruta y el Metro en vivo</small></div>
+      <button class="ico-btn" id="chat-voz" title="Respuestas en voz alta" aria-label="Voz">🔇</button>
+      <button class="ico-btn" id="chat-cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="chat-msgs" id="chat-msgs"></div>
+    <div class="chat-sug" id="chat-sug"></div>
+    <form class="chat-form" id="chat-form" autocomplete="off">
+      <button type="button" class="chat-mic" id="chat-mic" aria-label="Hablar">🎤</button>
+      <input id="chat-input" placeholder="Escribe o habla… ej: ¿cómo llego a clases?" maxlength="400">
+      <button type="submit" class="chat-env" aria-label="Enviar"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
+    </form>
+  </div>
+</div>
+
+<!-- Grupo de compañeros -->
+<div id="modal-grupo" class="modal" hidden>
+  <div class="modal-caja">
+    <div class="modal-cab"><h2>👥 Grupo de compañeros</h2><button class="btn-t" id="grupo-cerrar">Cerrar</button></div>
+    <p class="sub">Comparte con tu curso si vienes atrasado por una falla (solo tu hora de llegada, nunca tu ubicación).</p>
+    <label class="lbl">Crear un grupo nuevo <input id="grupo-nombre" class="campo-g" placeholder="Ej: Innovación que Transforma · Sección 2" maxlength="40"></label>
+    <button class="btn-p" id="grupo-crear">Crear grupo</button>
+    <div class="sep-o">o</div>
+    <label class="lbl">Unirme con un código <input id="grupo-codigo" class="campo-g" placeholder="Ej: K7Q2MX" maxlength="6" style="text-transform:uppercase"></label>
+    <button class="btn-s" id="grupo-unir">Unirme</button>
+  </div>
+</div>
+
+<div id="pregunta" class="pregunta" hidden>
+  <div class="preg-tit" id="preg-tit"></div>
+  <div class="preg-txt" id="preg-txt"></div>
+  <div class="preg-btns">
+    <button id="preg-si">👍 Sí, sigue</button>
+    <button id="preg-no">✅ Ya se normalizó</button>
+    <button id="preg-nose" class="nose">No sé</button>
+  </div>
+</div>
+
+<!-- Alerta FUERTE: la falla afecta estaciones por las que pasa tu ruta -->
+<div id="alerta-fuerte" class="af" hidden>
+  <div class="af-caja">
+    <div class="af-ico">⚠️</div>
+    <div class="af-tag" id="af-tag">Afecta tu ruta</div>
+    <h2 id="af-tit"></h2>
+    <p id="af-txt"></p>
+    <div class="af-vuelve" id="af-vuelve"></div>
+    <button class="btn-p" id="af-alt">Ver cómo llegar por otro camino</button>
+    <button class="btn-t af-cerrar" id="af-cerrar">Entendido</button>
+  </div>
+</div>
+
+<div id="push" class="push" hidden>
+  <img src="icon-192.png" alt="">
+  <div><div class="push-app">MetroStudent · ahora</div><div class="push-tit"></div><div class="push-txt"></div></div>
+</div>
+
+<!-- Código de invitación (usuarios que ya tenían la app antes) -->
+<div id="modal-codigo" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>🔒 Código de invitación</h2>
+    <p class="sub">MetroStudent ahora es solo para invitados. Escribe el código que te dieron.</p>
+    <input id="c-codigo" class="campo-g codigo" placeholder="Ej: METRO-7K2Q" maxlength="20" autocapitalize="characters">
+    <div class="fila-btn"><button class="btn-p" id="c-ok">Entrar</button></div>
+  </div>
+</div>
+
+<!-- Instalar como app -->
+<div id="instalar" class="instalar" hidden>
+  <img src="icon-192.png" alt="">
+  <div class="inst-txt" id="inst-txt"></div>
+  <button class="inst-btn" id="inst-btn" hidden>Instalar</button>
+  <button class="inst-x" id="inst-x" aria-label="Cerrar">×</button>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js?v=5"></script>
+<script src="app.js?v=33"></script>
+</body>
+</html>
