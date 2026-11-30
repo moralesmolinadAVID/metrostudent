@@ -402,3 +402,16 @@ input, select { font: inherit; color: var(--texto); }
 .inst-btn { background: #F2A516; color: #0B2463; border: 0; border-radius: 10px; padding: 9px 14px; font: inherit; font-weight: 800; }
 .inst-x { background: none; border: 0; color: #fff; font-size: 22px; opacity: .7; padding: 0 4px; }
 @media (min-width: 900px) { .instalar { left: auto; width: 380px; } }
+
+/* Reporte rápido (tipo SoSafe) */
+.rep-ops.grande { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rep-ops.grande .rep-op { min-height: 84px; font-size: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; }
+.rep-ops.grande .rep-op span { font-size: 12.5px; line-height: 1.2; text-align: center; }
+.rep-ops.grande .rep-op.urg { border-color: #F7C6C0; background: #FFF6F5; }
+.rep-ops.grande .rep-op.urg.on { background: #D93A2B; border-color: #D93A2B; color: #fff; }
+.rep-mas { margin-top: 4px; }
+.rep-mas summary { cursor: pointer; font-weight: 700; color: #1747C9; font-size: 14px; padding: 6px 0; }
+.sos { background: #FFF1EF; color: #8A1C12; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin: 4px 0; }
+.sos a { color: #8A1C12; font-weight: 800; }
+#rep-enviar:disabled { opacity: .55; }
+.link-red { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #1747C9; text-decoration: none; background: #EEF3FF; padding: 6px 10px; border-radius: 999px; }

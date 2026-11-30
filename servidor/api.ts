@@ -31,12 +31,18 @@ const TIPOS: Record<string, string> = {
   anden_lleno: "Andén lleno / mucha gente",
   micro_atrasada: "Micro no pasa / atrasada",
   micro_llena: "Micro llena, no para",
+  desvio: "Micro desviada",
+  accidente: "Accidente o choque",
+  seguridad: "Situación de inseguridad",
+  corte: "Calle cortada / manifestación",
   normal: "Ya funciona normal",
 };
+// Alertas que se avisan como "importantes" (vibración fuerte, quedan en pantalla)
+const URGENTES = new Set(["metro_detenido", "accidente", "seguridad", "corte"]);
 const DURACION_REPORTE_MS = 45 * 60 * 1000;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-ms-token, authorization, apikey, x-client-info",
+  "Access-Control-Allow-Headers": "content-type, x-ms-token, x-admin-key, authorization, apikey, x-client-info",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
@@ -269,7 +275,7 @@ async function revisarMetro() {
   return { lineas: lineas.length, cambios: avisos.map((a) => `${a.linea.id}:${a.tipo}`), enviados };
 }
 
-async function avisarMetro(l: Linea, tipo: "falla" | "normal" | "cambio") {
+async function avisarMetro(l: Linea, tipo: "falla" | "normal" | "cambio", simulada = false) {
   const usuarios = await suscritos();
   const afectadas = new Set(l.estaciones_afectadas.map((e) => e.nombre.toLowerCase()));
   const coords = ESTACIONES.filter(([lid, n]) => lid === l.id && afectadas.has(n.toLowerCase())).map(([, , lat, lng]) => ({ lat, lng }));
@@ -284,7 +290,104 @@ async function avisarMetro(l: Linea, tipo: "falla" | "normal" | "cambio") {
     : { title: `🚇 ${l.nombre}: ${txt(l.estado, 60) || "problemas en el servicio"}`,
         body: (nombres ? `Estaciones: ${nombres}. ` : "") + (txt(l.mensaje, 140) || "Abre la app para ver alternativas."),
         tag: "metro-" + l.id, fuerte: tipo === "falla", url: "./?linea=" + l.id };
+  if (simulada) aviso.body += " (simulación)";
   return await enviarPush(destinos, aviso);
+}
+
+// ---------------------------------------------------------------- simulaciones (panel de la presentación)
+type Sim = {
+  metro: Record<string, { estado: string; mensaje: string; estaciones: string[]; minutos: number; desde: number }>;
+  micros: Record<string, { servicio: string; mensaje: string; desde: number }>;
+};
+async function leerSim(): Promise<Sim> {
+  const { data } = await db.from("config").select("valor").eq("clave", "sim").maybeSingle();
+  try { const s = JSON.parse(data?.valor || "{}"); return { metro: s.metro || {}, micros: s.micros || {} }; }
+  catch { return { metro: {}, micros: {} }; }
+}
+async function guardarSim(s: Sim) { await db.from("config").upsert({ clave: "sim", valor: JSON.stringify(s) }); }
+
+function aplicarSim(lineas: Linea[], s: Sim): Linea[] {
+  return lineas.map((l) => {
+    const x = s.metro[l.id];
+    if (!x) return l;
+    const cerradas = new Set(x.estaciones);
+    return {
+      ...l, ok: false, simulada: true, panel: true, estado: x.estado, mensaje: x.mensaje,
+      estaciones: ((l.estaciones as { nombre: string; ok: boolean }[]) || []).map((e) => cerradas.has(e.nombre) ? { ...e, ok: false } : e),
+      estaciones_afectadas: x.estaciones.map((n) => ({ nombre: n, estado: "Sin servicio", mensaje: "" })),
+      falla_desde: x.desde, normaliza_min: x.minutos,
+    };
+  });
+}
+
+async function esAdmin(req: Request) {
+  const k = req.headers.get("x-admin-key") || "";
+  const real = await conf("admin_key");
+  if (!real || k.length < 16 || k !== real) throw new Fallo("Clave del panel incorrecta.", 403);
+}
+
+async function adminEstado() {
+  const s = await leerSim();
+  const hace = new Date(Date.now() - 90_000).toISOString();
+  const { data } = await db.from("usuarios").select("nombre,visto").gte("visto", hace);
+  return {
+    sim: s, https: true, url: (await conf("app_url")) || "",
+    conectados: (data || []).map((u) => ({ nombre: u.nombre, hace: Math.round((Date.now() - new Date(u.visto).getTime()) / 1000) })),
+  };
+}
+
+async function recientes(min = 30) {
+  return (await suscritos()).filter((x) => Date.now() - new Date(x.visto).getTime() < min * 60_000);
+}
+
+async function adminControl(p: Record<string, unknown>) {
+  const s = await leerSim();
+  const ahora = Date.now() / 1000;
+  const lineaReal = async (lid: string) => {
+    const { data } = await db.from("metro_estado").select("datos").eq("linea", lid).maybeSingle();
+    return (data?.datos || { id: lid, nombre: NOMBRES[lid] || lid, estaciones: [], estaciones_afectadas: [] }) as Linea;
+  };
+  if (p.accion === "metro") {
+    const lid = txt(p.linea, 4).toLowerCase();
+    if (!NOMBRES[lid]) throw new Fallo("Línea inválida");
+    s.metro[lid] = {
+      estado: txt(p.estado || "Servicio interrumpido", 60), mensaje: txt(p.mensaje, 300),
+      estaciones: Array.isArray(p.estaciones) ? p.estaciones.map((x) => txt(x, 80)).slice(0, 30) : [],
+      minutos: Math.min(240, Math.max(1, Number(p.minutos) || 30)), desde: ahora,
+    };
+    await guardarSim(s);
+    const [l] = aplicarSim([await lineaReal(lid)], s);
+    await avisarMetro(l, "falla", true);
+  } else if (p.accion === "micro") {
+    const srv = txt(p.servicio, 8).toUpperCase().trim();
+    if (!srv) throw new Fallo("Falta el número de la micro");
+    const mensaje = txt(p.mensaje || "Desvío de recorrido", 120);
+    s.micros[srv] = { servicio: srv, mensaje, desde: ahora };
+    await guardarSim(s);
+    await enviarPush(await recientes(), { title: `🚌 Micro ${srv}: ${mensaje}`, body: "Revisa tu ruta en MetroStudent. (simulación)", tag: "micro-" + srv, fuerte: true });
+  } else if (p.accion === "normalizar") {
+    const lids = p.linea ? [txt(p.linea, 4).toLowerCase()] : p.servicio ? [] : Object.keys(s.metro);
+    if (p.servicio) delete s.micros[txt(p.servicio, 8).toUpperCase()];
+    for (const lid of lids) delete s.metro[lid];
+    if (!p.linea && !p.servicio) {
+      s.micros = {};
+      await db.from("alertas").delete().is("usuario", null);   // borra solo los reportes simulados
+    }
+    await guardarSim(s);
+    for (const lid of lids) await avisarMetro(await lineaReal(lid), "normal", true);
+  } else throw new Fallo("Acción desconocida");
+  return { ok: true, sim: s };
+}
+
+async function adminReporte(p: Record<string, unknown>) {
+  const votos = Math.min(10, Math.max(1, Number(p.votos) || 1));
+  return await publicarAlerta(p, null, txt(p.por || "Un estudiante", 30), votos - 1);
+}
+
+async function estadoCompleto() {
+  const [m, reportes, ia, s] = await Promise.all([estadoMetro(), alertasVigentes(), conf("anthropic_key"), leerSim()]);
+  const micros = Object.values(s.micros);
+  return { ...m, lineas: aplicarSim(m.lineas, s), micros, demo: !!(micros.length || Object.keys(s.metro).length), reportes, asistente: !!ia };
 }
 
 async function estadoMetro() {
@@ -329,15 +432,23 @@ function limitar(clave: string, max: number, ventanaMs: number) {
 }
 
 async function nuevaAlerta(u: Usuario, p: Record<string, unknown>) {
+  limitar("alerta:" + u.id, 6, 3600_000);
+  return await publicarAlerta(p, u.id, txt(p.por || u.nombre, 30));
+}
+
+// Publica una alerta (de un estudiante, o simulada desde el panel con autorId = null) y avisa a los cercanos
+async function publicarAlerta(p: Record<string, unknown>, autorId: string | null, por: string, votosExtra = 0) {
   const tipo = txt(p.tipo, 30);
   if (!TIPOS[tipo]) throw new Fallo("Tipo de alerta inválido.");
-  limitar("alerta:" + u.id, 6, 3600_000);
-  const lat = p.lat != null ? Number(p.lat) : null, lng = p.lng != null ? Number(p.lng) : null;
+  const u = { id: autorId || "panel-" + azar(4) };
+  const lat = p.lat != null && p.lat !== "" ? Number(p.lat) : null, lng = p.lng != null && p.lng !== "" ? Number(p.lng) : null;
+  const votos: Record<string, boolean> = {};
+  for (let i = 0; i < votosExtra; i++) votos["panel-" + i] = true;
   const fila = {
-    usuario: u.id, tipo, titulo: TIPOS[tipo],
+    usuario: autorId, tipo, titulo: TIPOS[tipo],
     linea: txt(p.linea, 4).toLowerCase() || null, servicio: txt(p.servicio, 8).toUpperCase() || null,
     lugar: txt(p.lugar, 80), lat: Number.isFinite(lat!) ? lat : null, lng: Number.isFinite(lng!) ? lng : null,
-    por: txt(p.por || u.nombre, 30) || "Un estudiante",
+    por: por || "Un estudiante", votos,
   };
   const { data, error } = await db.from("alertas").insert(fila).select("*").single();
   if (error) throw new Fallo("No se pudo publicar la alerta.", 500);
@@ -356,14 +467,18 @@ async function nuevaAlerta(u: Usuario, p: Record<string, unknown>) {
   // Avisar a los estudiantes que están cerca (o que usan esa línea)
   const usuarios = (await suscritos()).filter((x) => x.id !== u.id);
   const punto = fila.lat != null && fila.lng != null ? { lat: fila.lat, lng: fila.lng } : null;
-  const destinos = usuarios.filter((x) =>
-    (fila.linea && (x.lineas || []).includes(fila.linea)) ||
-    (punto && puntosDe(x).some((q) => distancia(q, punto) <= (x.radio_m || 2000))));
+  // Simulación del panel: le llega a quienes tienen la app abierta en la presentación (últimos 30 min)
+  const destinos = autorId === null
+    ? usuarios.filter((x) => Date.now() - new Date(x.visto).getTime() < 30 * 60_000)
+    : usuarios.filter((x) =>
+      (fila.linea && (x.lineas || []).includes(fila.linea)) ||
+      (punto && puntosDe(x).some((q) => distancia(q, punto) <= (x.radio_m || 2000))));
   const que = fila.linea ? NOMBRES[fila.linea] || fila.linea : fila.servicio ? "Micro " + fila.servicio : "";
+  const urgente = URGENTES.has(tipo);
   const avisados = await enviarPush(destinos, {
-    title: `📣 ${fila.titulo}${que ? " · " + que : ""}`,
+    title: `${urgente ? "🚨" : "📣"} ${fila.titulo}${que ? " · " + que : ""}`,
     body: `${fila.por} reporta${fila.lugar ? " en " + fila.lugar : " cerca de ti"}. ¿Sigue así? Confírmalo en la app.`,
-    tag: "alerta-" + data.id, url: "./?alerta=" + data.id, fuerte: tipo === "metro_detenido",
+    tag: "alerta-" + data.id, url: "./?alerta=" + data.id, fuerte: urgente,
   });
   if (avisados) await db.from("alertas").update({ avisados }).eq("id", data.id);
   return { ok: true, reporte: formaAlerta({ ...data, avisados }) };
@@ -532,6 +647,16 @@ Deno.serve(async (req) => {
       return json(await revisarMetro());
     }
     if (ruta === "/unirse" && req.method === "POST") return json(await unirse(p));
+
+    // Panel de la presentación (protegido con la clave del panel)
+    if (ruta.startsWith("/admin/")) {
+      await esAdmin(req);
+      if (ruta === "/admin/control" && req.method === "GET") return json(await adminEstado());
+      if (ruta === "/admin/control" && req.method === "POST") return json(await adminControl(p));
+      if (ruta === "/admin/reporte" && req.method === "POST") return json(await adminReporte(p));
+      if (ruta === "/admin/metro") return json(await estadoCompleto());
+      throw new Fallo("No encontrado", 404);
+    }
     if (ruta === "/vapid") return json({ publica: await vapid() });
 
     const u = await usuario(req);
@@ -539,8 +664,7 @@ Deno.serve(async (req) => {
 
     if (req.method === "GET") {
       if (ruta === "/metro") {
-        const [m, reportes, ia] = await Promise.all([estadoMetro(), alertasVigentes(), conf("anthropic_key")]);
-        return json({ ...m, micros: [], demo: false, reportes, asistente: !!ia, yo: { nombre: u.nombre, push: !!u.push } });
+        return json({ ...(await estadoCompleto()), yo: { nombre: u.nombre, push: !!u.push } });
       }
       if (ruta.startsWith("/paradero/")) return json(await paradero(decodeURIComponent(ruta.slice(10))));
       if (ruta === "/confiabilidad") return json(await confiabilidad());

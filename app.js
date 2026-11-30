@@ -275,8 +275,13 @@
     $("rep-enviar").onclick = enviarReporte;
     $("modal-reporte").querySelectorAll(".rep-op").forEach((b) => (b.onclick = () => {
       $("modal-reporte").querySelectorAll(".rep-op").forEach((x) => x.classList.toggle("on", x === b));
-      const metro = ["metro_detenido", "anden_lleno", "normal"].includes(b.dataset.t);
-      $("rep-campo-linea").hidden = !metro; $("rep-campo-micro").hidden = metro && b.dataset.t !== "normal";
+      const t = b.dataset.t, metro = ["metro_detenido", "anden_lleno", "normal"].includes(t);
+      const micro = ["micro_atrasada", "micro_llena", "desvio", "normal"].includes(t);
+      $("rep-campo-linea").hidden = !metro; $("rep-campo-micro").hidden = !micro;
+      $("rep-sos").hidden = !["accidente", "seguridad"].includes(t);
+      const donde = [metro && $("rep-linea").value ? "L" + numLinea($("rep-linea").value) : "", micro && $("rep-servicio").value ? "micro " + $("rep-servicio").value : "", $("rep-lugar").value].filter(Boolean).join(" · ");
+      $("rep-enviar").disabled = false;
+      $("rep-enviar").textContent = `Enviar: ${b.querySelector("span").textContent}${donde ? " · " + donde : ""}`;
     }));
     document.querySelectorAll(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.hidden = true; }));
     if (new URLSearchParams(location.search).get("rutas")) setTimeout(() => { if (st.u?.lugares?.u) planearA(st.u.lugares.u); }, 2500);
@@ -1034,6 +1039,7 @@
   // ===================================================================
   function iniciarNav(r) {
     st.nav = { r, i: 0 };
+    enviarPerfil(true); // el servidor sabe qué líneas usa este viaje (para avisarle si fallan)
     $("app").classList.add("navegando");
     $("nav-banner").hidden = false;
     irA("nav", { hoja: "min" });
@@ -1481,6 +1487,14 @@
     avisar(`Sal a las ${hhmm(sal)} para llegar a clases`, `Tu ruta está normal (${r.min} min).${prueba}`);
   }
 
+  // ---------- App oficial de Red (para ver cuándo llega la micro) ----------
+  function linkRed(paradero) {
+    const url = esIOS() ? "https://apps.apple.com/cl/app/red-metropolitana-de-movilidad/id1467398521"
+      : /android/i.test(navigator.userAgent) ? "https://play.google.com/store/apps/details?id=com.sonda.wiu"
+      : "https://www.red.cl/planifica-tu-viaje/cuando-llega/";
+    return `<a class="link-red" href="${url}" target="_blank" rel="noopener">🚌 ${paradero ? `Paradero ${esc(paradero)} · ` : ""}Ver cuándo llega en Red ↗</a>`;
+  }
+
   // ---------- Micros en vivo (Red vía /api/paradero) ----------
   async function vivoParadero(t) {
     if (!t?.paradero || !/BUS/.test(t.tipo)) return null;
@@ -1503,11 +1517,12 @@
     r.tramos.forEach(async (t, k) => {
       const p = await vivoParadero(t); const el = $(`vivo-${k}`);
       if (p && el) { el.className = "tl-vivo"; el.textContent = `🟢 En vivo: llega en ${p[0].min_desde}–${p[0].min_hasta} min${p[1] ? ` · la siguiente en ${p[1].min_desde}–${p[1].min_hasta}` : ""}`; }
+      else if (el && /BUS/.test(t.tipo || "")) el.innerHTML = linkRed(t.paradero);
     });
   }
 
   // ---------- Reportes de estudiantes (tipo Waze) ----------
-  const ICONO_REPORTE = { metro_detenido: "⛔", anden_lleno: "👥", micro_atrasada: "⏳", micro_llena: "🚌", normal: "✅" };
+  const ICONO_REPORTE = { metro_detenido: "⛔", anden_lleno: "👥", micro_atrasada: "⏳", micro_llena: "🚌", desvio: "↪️", corte: "🚧", accidente: "🚨", seguridad: "⚠️", normal: "✅" };
   const reportes = () => st.metro?.reportes || [];
   const haceMin = (t) => Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
   const lugarRep = (r) => [r.linea ? "L" + numLinea(r.linea) : "", r.servicio ? "micro " + r.servicio : "", r.lugar].filter(Boolean).join(" · ");
@@ -1567,19 +1582,38 @@
     try { await apiFetch("/api/votar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, sigue, c: idTelefono() }) });
       toast(sigue ? "Gracias, confirmaste el reporte 👍" : "Gracias, avisamos que ya se normalizó ✅"); revisarMetro(); } catch { toast("No se pudo enviar"); }
   }
+  // Estación de Metro más cercana a tu GPS (para llenar el reporte solo)
+  function estacionCercana(pos, maxM = 500) {
+    if (!pos || !st.red) return null;
+    let mejor = null;
+    for (const l of st.red) for (const e of l.estaciones || []) {
+      const d = Math.hypot((e.lat - pos.lat) * 111000, (e.lng - pos.lng) * 92000);
+      if (d <= maxM && (!mejor || d < mejor.d)) mejor = { d, linea: l.id, nombre: sinL(e.nombre) };
+    }
+    return mejor;
+  }
   function abrirReportar() {
-    const ls = st.metro?.lineas || [], ra = rutaActiva();
-    $("rep-linea").innerHTML = `<option value="">— No es del Metro —</option>` + ls.map((l) => `<option value="${l.id}" ${ra?.lineas[0] === l.id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("");
-    $("rep-servicio").value = ra?.micros[0] || ""; $("rep-lugar").value = "";
+    const ls = st.metro?.lineas || [];
+    let ra = null; try { ra = rutaActiva(); } catch {}
+    const cerca = estacionCercana(st.pos);
+    const lineaAuto = cerca?.linea || ra?.lineas?.[0] || "";
+    $("rep-linea").innerHTML = `<option value="">— No es del Metro —</option>` + ls.map((l) => `<option value="${l.id}" ${lineaAuto === l.id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("");
+    $("rep-servicio").value = ra?.micros?.[0] || ""; $("rep-lugar").value = cerca ? "estación " + cerca.nombre : "";
+    $("rep-donde").textContent = cerca ? `📍 Estás cerca de la estación ${cerca.nombre} (L${numLinea(cerca.linea)}). Toca una opción y envía.`
+      : st.pos ? "📍 Usamos tu ubicación actual. Toca una opción y envía." : "Toca una opción: avisamos al instante a los estudiantes cerca.";
     $("modal-reporte").querySelectorAll(".rep-op").forEach((b) => b.classList.remove("on"));
+    $("rep-mas").open = false; $("rep-sos").hidden = true;
+    $("rep-enviar").disabled = true; $("rep-enviar").textContent = "Elige una opción";
     $("modal-reporte").hidden = false;
   }
   async function enviarReporte() {
     const op = $("modal-reporte").querySelector(".rep-op.on"); if (!op) return toast("Elige qué está pasando");
     const tipo = op.dataset.t, esMetro = ["metro_detenido", "anden_lleno"].includes(tipo);
+    const esMicro = ["micro_atrasada", "micro_llena", "desvio"].includes(tipo);
     const pos = st.pos || st.mapa?.getCenter()?.toJSON();
+    $("rep-enviar").disabled = true; $("rep-enviar").textContent = "Enviando…";
     const cuerpo = { tipo, c: idTelefono(), por: st.u?.nombre || "Un estudiante",
-      linea: esMetro || tipo === "normal" ? $("rep-linea").value : "", servicio: !esMetro ? $("rep-servicio").value.trim() : "",
+      linea: esMetro || tipo === "normal" ? $("rep-linea").value : "", servicio: esMicro || tipo === "normal" ? $("rep-servicio").value.trim() : "",
       lugar: $("rep-lugar").value.trim(), lat: pos?.lat ?? null, lng: pos?.lng ?? null };
     try {
       const j = await (await apiFetch("/api/reportar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })).json();

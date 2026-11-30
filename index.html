@@ -14,7 +14,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
 
@@ -175,18 +175,26 @@
 <div id="modal-reporte" class="modal" hidden>
   <div class="modal-caja">
     <h2>📣 ¿Qué está pasando?</h2>
-    <p class="sub">Tu reporte lo ven al instante los demás estudiantes.</p>
-    <div class="rep-ops">
-      <button class="rep-op" data-t="metro_detenido">⛔<span>Metro detenido</span></button>
+    <p class="sub" id="rep-donde">Toca una opción: avisamos al instante a los estudiantes cerca.</p>
+    <div class="rep-ops grande">
+      <button class="rep-op urg" data-t="metro_detenido">⛔<span>Metro detenido</span></button>
       <button class="rep-op" data-t="anden_lleno">👥<span>Andén lleno</span></button>
       <button class="rep-op" data-t="micro_atrasada">⏳<span>Micro no pasa</span></button>
-      <button class="rep-op" data-t="micro_llena">🚌<span>Micro llena, no para</span></button>
-      <button class="rep-op ok" data-t="normal">✅<span>Ya funciona normal</span></button>
+      <button class="rep-op" data-t="micro_llena">🚌<span>Micro llena</span></button>
+      <button class="rep-op" data-t="desvio">↪️<span>Micro desviada</span></button>
+      <button class="rep-op urg" data-t="corte">🚧<span>Calle cortada</span></button>
+      <button class="rep-op urg" data-t="accidente">🚨<span>Accidente</span></button>
+      <button class="rep-op urg" data-t="seguridad">⚠️<span>Inseguridad</span></button>
+      <button class="rep-op ok" data-t="normal">✅<span>Ya está normal</span></button>
     </div>
-    <label class="lbl" id="rep-campo-linea">Línea <select id="rep-linea" class="campo-g"></select></label>
-    <label class="lbl" id="rep-campo-micro">Micro <input id="rep-servicio" class="campo-g" placeholder="Ej: 302"></label>
-    <label class="lbl">¿Dónde? <input id="rep-lugar" class="campo-g" placeholder="Ej: estación Los Héroes"></label>
-    <div class="fila-btn"><button class="btn-t" id="rep-cancelar">Cancelar</button><button class="btn-p" id="rep-enviar">Enviar reporte</button></div>
+    <details class="rep-mas" id="rep-mas">
+      <summary>Agregar detalles (opcional)</summary>
+      <label class="lbl" id="rep-campo-linea">Línea <select id="rep-linea" class="campo-g"></select></label>
+      <label class="lbl" id="rep-campo-micro">Micro <input id="rep-servicio" class="campo-g" placeholder="Ej: 302"></label>
+      <label class="lbl">¿Dónde? <input id="rep-lugar" class="campo-g" placeholder="Ej: estación Los Héroes"></label>
+    </details>
+    <p class="sos" id="rep-sos" hidden>¿Hay alguien en peligro? Llama al <a href="tel:133">133</a> (Carabineros) o al <a href="tel:131">131</a> (SAMU).</p>
+    <div class="fila-btn"><button class="btn-t" id="rep-cancelar">Cancelar</button><button class="btn-p" id="rep-enviar" disabled>Elige una opción</button></div>
   </div>
 </div>
 
@@ -270,7 +278,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="config.js?v=6"></script>
-<script src="app.js?v=33"></script>
+<script src="config.js?v=7"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

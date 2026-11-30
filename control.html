@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de exposición</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --azul:#1747C9; --azul-osc:#0B2463; --azul-claro:#E9F0FF; --borde:#D3E0FB; --fondo:#F5F8FE; --texto:#0D1B3E; --texto-2:#5A6A8C; --ambar:#F2A516; --ok:#1A9E6A; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+    header { background: var(--azul); color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    header img { width: 44px; height: 44px; border-radius: 12px; }
+    header h1 { margin: 0; font-size: 22px; }
+    header p { margin: 2px 0 0; opacity: .85; font-size: 14px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 22px rgba(11,36,99,.08); display: grid; gap: 12px; align-content: start; }
+    .card h2 { margin: 0; font-size: 17px; }
+    .full { grid-column: 1 / -1; }
+    label { display: grid; gap: 5px; font-weight: 600; font-size: 13.5px; }
+    input, select, textarea { font: inherit; padding: 10px 12px; border: 1.5px solid var(--borde); border-radius: 10px; background: var(--fondo); color: var(--texto); }
+    textarea { min-height: 60px; resize: vertical; }
+    .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: 12px 14px; font-weight: 800; }
+    .enviar { background: var(--azul); color: #fff; font-size: 16px; }
+    .norm { background: #E7F6EF; color: #0F6B4A; }
+    .sec { background: var(--azul-claro); color: var(--azul); }
+    .estaciones { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; padding: 4px; border: 1.5px dashed var(--borde); border-radius: 10px; }
+    .est { border: 1.5px solid var(--borde); background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+    .est.on { background: var(--ambar); border-color: var(--ambar); color: var(--azul-osc); }
+    .escenas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .escena { text-align: left; background: var(--fondo); border: 1.5px solid var(--borde); color: var(--texto); font-weight: 600; }
+    .escena b { display: block; font-size: 15px; margin-bottom: 3px; }
+    .escena:hover { border-color: var(--azul); }
+    .activa { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #FFF7E6; border: 1.5px solid #F7D58A; }
+    .activa small { color: var(--texto-2); display: block; }
+    .vacio { color: var(--texto-2); font-size: 14px; }
+    .tels { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tel { background: var(--azul-claro); color: var(--azul); padding: 6px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+    .tel::before { content: "● "; color: var(--ok); }
+    .conexion { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    #qr { background: #fff; padding: 8px; border-radius: 12px; border: 1.5px solid var(--borde); }
+    .url { font-size: 22px; font-weight: 800; color: var(--azul); word-break: break-all; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .login { max-width: 460px; margin: 30px auto; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--azul-osc); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icon.svg" alt="">
+    <div><h1>MetroStudent · Panel de exposición</h1><p>Envía simulaciones que les llegan a los celulares en vivo (funciona desde cualquier computador o celular).</p></div>
+  </header>
+
+  <section class="card login" id="login" hidden>
+    <h2>🔒 Clave del panel</h2>
+    <p class="vacio">Pégala una vez (está en <b>herramientas/clave_panel.txt</b> del PC del proyecto). Queda guardada en este navegador.</p>
+    <input id="clave" type="password" placeholder="Clave del panel" autocomplete="off">
+    <button class="enviar" id="entrar">Entrar</button>
+  </section>
+
+  <main id="panel" hidden>
+    <section class="card full">
+      <h2>1 · Conectar los celulares</h2>
+      <div class="conexion">
+        <div id="qr"></div>
+        <div>
+          <div class="vacio" id="modo">Cargando…</div>
+          <div class="url" id="url">…</div>
+          <div class="vacio" style="margin-top:10px">Celulares con la app abierta:</div>
+          <div class="tels" id="tels"><span class="vacio">ninguno todavía</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card full">
+      <h2>2 · Escenas rápidas (un clic)</h2>
+      <div class="escenas" id="escenas"></div>
+    </section>
+
+    <section class="card">
+      <h2>Alerta de Metro personalizada</h2>
+      <div class="fila">
+        <label>Línea <select id="linea"></select></label>
+        <label>Tipo de falla
+          <select id="tipo">
+            <option>Servicio interrumpido</option>
+            <option>Estación cerrada</option>
+            <option>Retraso en la línea</option>
+          </select>
+        </label>
+      </div>
+      <label>Estaciones sin servicio (toca para marcar)</label>
+      <div class="estaciones" id="estaciones"></div>
+      <div class="fila">
+        <label>Vuelve a la normalidad en (min) <input id="minutos" type="number" min="1" max="240" value="35"></label>
+        <label>&nbsp;<button class="sec" id="auto-msg" type="button">Generar mensaje</button></label>
+      </div>
+      <label>Mensaje que verán <textarea id="mensaje"></textarea></label>
+      <button class="enviar" id="enviar-metro">🚨 Enviar alerta de Metro</button>
+    </section>
+
+    <section class="card">
+      <h2>Alerta de micro</h2>
+      <div class="fila">
+        <label>Recorrido <input id="servicio" placeholder="Ej: 302"></label>
+        <label>Problema
+          <select id="problema">
+            <option>Desvío de recorrido</option>
+            <option>Atrasada por congestión</option>
+            <option>Sin servicio temporalmente</option>
+            <option>Bus lleno, no se detiene</option>
+          </select>
+        </label>
+      </div>
+      <button class="enviar" id="enviar-micro">🚌 Enviar alerta de micro</button>
+
+      <h2 style="margin-top:10px">Alertas activas</h2>
+      <div id="activas" style="display:grid;gap:8px"><span class="vacio">No hay alertas simuladas.</span></div>
+      <button class="norm" id="normalizar-todo">✅ Normalizar todo (alertas y reportes)</button>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="config.js?v=7"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let red = [], qrHecho = false;
+    const API = String((window.METROSTUDENT_CONFIG || {}).API_URL || "").replace(/\/$/, "");
+    const clave = () => { try { return localStorage.getItem("ms_admin") || ""; } catch { return ""; } };
+    async function adminFetch(ruta, cuerpo) {
+      const r = await fetch(API + ruta, {
+        method: cuerpo === undefined ? "GET" : "POST", cache: "no-store",
+        headers: { "x-admin-key": clave(), ...(cuerpo === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 403) { mostrarLogin(); throw new Error(j.error || "Clave incorrecta"); }
+      if (!r.ok) throw new Error(j.error || "Error " + r.status);
+      return j;
+    }
+    function mostrarLogin() { $("login").hidden = false; $("panel").hidden = true; }
+
+    // Escenas listas para el roleplay
+    const ESCENAS = [
+      { titulo: "🎭 L1 cerrada: U. de Chile ↔ U. Católica", det: "3 estaciones · 30 min · la escena del roleplay", accion: "metro", linea: "l1", estado: "Servicio interrumpido",
+        estaciones: ["Universidad de Chile", "Santa Luc", "Universidad Cat"], minutos: 30 },
+      { titulo: "L1 cortada en el centro", det: "República ↔ U. de Chile · 35 min", accion: "metro", linea: "l1", estado: "Servicio interrumpido",
+        estaciones: ["República", "Los Héroes L1", "La Moneda", "Universidad de Chile L1"], minutos: 35 },
+      { titulo: "L2 no llega a Los Héroes", det: "Franklin ↔ Los Héroes · 35 min", accion: "metro", linea: "l2", estado: "Servicio interrumpido",
+        estaciones: ["Franklin L2", "Toesca", "Parque O'Higgins", "Los Héroes L2"], minutos: 35 },
+      { titulo: "L5 con retraso", det: "Mayor tiempo de viaje · 15 min", accion: "metro", linea: "l5", estado: "Retraso en la línea", estaciones: [], minutos: 15 },
+      { titulo: "Micro 302 desviada", det: "Desvío de recorrido", accion: "micro", servicio: "302", mensaje: "Desvío de recorrido" },
+      { titulo: "📣 Estudiantes: L1 detenida", det: "2 reportes en Los Héroes (Metro aún no avisa)", accion: "reporte",
+        tipo: "metro_detenido", linea: "l1", lugar: "estación Los Héroes", por: "Camila", votos: 2, lat: -33.4462, lng: -70.6604 },
+      { titulo: "📣 Estudiante: andén lleno", det: "L1 · Estación Central", accion: "reporte",
+        tipo: "anden_lleno", linea: "l1", lugar: "Estación Central", por: "Diego", votos: 1, lat: -33.4519, lng: -70.6797 },
+      { titulo: "📣 Estudiante: micro 302 llena", det: "No para en el paradero", accion: "reporte",
+        tipo: "micro_llena", servicio: "302", lugar: "Paradero Santa Rosa", por: "Vale", votos: 1 },
+      { titulo: "🚨 Accidente en la Alameda", det: "Reporte urgente · frente a U. de Chile", accion: "reporte",
+        tipo: "accidente", lugar: "Alameda con Ahumada", por: "Martina", votos: 3, lat: -33.4438, lng: -70.6510 },
+      { titulo: "🚨 Inseguridad en paradero", det: "Reporte urgente · Estación Central", accion: "reporte",
+        tipo: "seguridad", lugar: "Paradero Estación Central", por: "Tomás", votos: 2, lat: -33.4521, lng: -70.6790 },
+      { titulo: "🚧 Marcha: calle cortada", det: "Alameda cortada en Plaza Italia", accion: "reporte",
+        tipo: "corte", lugar: "Plaza Italia", por: "Sofía", votos: 4, lat: -33.4372, lng: -70.6344 },
+    ];
+
+    // Reporte "de otro estudiante" (para el roleplay): se envía como si viniera de un celular
+    async function reporteSimulado(e) {
+      const j = await adminFetch("/admin/reporte", { tipo: e.tipo, linea: e.linea, servicio: e.servicio, lugar: e.lugar,
+        por: e.por, votos: e.votos || 1, lat: e.lat ?? null, lng: e.lng ?? null });
+      return j.reporte?.avisados || 0;
+    }
+
+    function toast(t) { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (e.hidden = true), 2600); }
+
+    async function enviar(datos) {
+      const j = await adminFetch("/admin/control", datos);
+      refrescar();
+      return j;
+    }
+
+    function mensajeAuto() {
+      const sel = [...document.querySelectorAll(".est.on")].map((b) => b.dataset.n.replace(/ L\d+A?$/, ""));
+      const l = red.find((x) => x.id === $("linea").value);
+      const tipo = $("tipo").value;
+      if (tipo === "Retraso en la línea") return `${l?.nombre}: mayor tiempo de viaje y espera en andenes.`;
+      if (!sel.length) return `${l?.nombre}: ${tipo.toLowerCase()}.`;
+      if (sel.length === 1) return `Estación ${sel[0]} cerrada temporalmente.`;
+      return `Sin servicio entre ${sel[0]} y ${sel[sel.length - 1]}.`;
+    }
+
+    function pintarEstaciones() {
+      const l = red.find((x) => x.id === $("linea").value);
+      $("estaciones").innerHTML = (l?.estaciones || []).map((e) => `<button type="button" class="est" data-n="${esc(e.nombre)}">${esc(e.nombre)}</button>`).join("");
+      $("estaciones").querySelectorAll(".est").forEach((b) => (b.onclick = () => { b.classList.toggle("on"); $("mensaje").value = mensajeAuto(); }));
+      $("mensaje").value = mensajeAuto();
+    }
+
+    async function cargarRed() {
+      const j = await adminFetch("/admin/metro");
+      red = j.lineas || [];
+      $("linea").innerHTML = red.map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join("");
+      pintarEstaciones();
+      $("escenas").innerHTML = ESCENAS.map((e, i) => `<button class="escena" data-i="${i}"><b>${esc(e.titulo)}</b>${esc(e.det)}</button>`).join("");
+      $("escenas").querySelectorAll(".escena").forEach((b) => (b.onclick = async () => {
+        const e = ESCENAS[+b.dataset.i];
+        try {
+        if (e.accion === "reporte") { const n = await reporteSimulado(e); refrescar(); return toast(`Reporte enviado · avisados: ${n}`); }
+        const d = { ...e };
+        if (e.accion === "metro") {
+          const l = red.find((x) => x.id === e.linea);
+          const nombres = (l?.estaciones || []).map((s) => s.nombre);
+          // Se buscan por cómo empieza el nombre (metro.cl a veces trae tildes mal codificadas)
+          d.estaciones = e.estaciones.map((n) => nombres.find((x) => x === n || x.startsWith(n))).filter(Boolean);
+          const lim = d.estaciones.map((n) => n.replace(/ L\d+A?$/, ""));
+          d.mensaje = e.estado === "Retraso en la línea" ? `${l?.nombre}: mayor tiempo de viaje y espera en andenes.`
+            : lim.length ? `Sin servicio entre ${lim[0]} y ${lim[lim.length - 1]}.` : `${l?.nombre}: ${e.estado.toLowerCase()}.`;
+        }
+        await enviar(d); toast("Alerta enviada: " + e.titulo);
+        } catch (err) { toast(err.message); }
+      }));
+    }
+
+    async function refrescar() {
+      try {
+        const j = await adminFetch("/admin/control");
+        if (j.url !== qrHecho && window.QRCode) {
+          $("url").textContent = j.url;
+          $("qr").innerHTML = "";
+          new QRCode($("qr"), { text: j.url, width: 150, height: 150, colorDark: "#0B2463" });
+          qrHecho = j.url;
+          $("modo").innerHTML = "App publicada: funciona con <b>datos móviles o cualquier WiFi</b>. Escanea el QR o abre:";
+        }
+        $("tels").innerHTML = j.conectados.length ? j.conectados.map((c) => `<span class="tel">${esc(c.nombre)}</span>`).join("") : `<span class="vacio">ninguno todavía</span>`;
+        const act = [
+          ...Object.entries(j.sim.metro).map(([id, s]) => ({ tipo: "metro", id, t: `${(red.find((l) => l.id === id) || {}).nombre || id}: ${s.estado}`, d: `${s.mensaje} · vuelve en ${s.minutos} min` })),
+          ...Object.values(j.sim.micros).map((m) => ({ tipo: "micro", id: m.servicio, t: `Micro ${m.servicio}`, d: m.mensaje })),
+        ];
+        const reps = (await adminFetch("/admin/metro")).reportes || [];
+        reps.forEach((r) => act.push({ tipo: "rep", id: r.id, t: `📣 ${r.titulo} (${r.por})`, d: `${r.lugar || ""} · 👍 ${r.si} 👎 ${r.no}` }));
+        $("activas").innerHTML = act.length ? act.map((a) => `<div class="activa"><div><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div>
+          ${a.tipo === "rep" ? "" : `<button class="norm" data-t="${a.tipo}" data-id="${esc(a.id)}">Normalizar</button>`}</div>`).join("") : `<span class="vacio">No hay alertas simuladas.</span>`;
+        $("activas").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
+          await enviar(b.dataset.t === "metro" ? { accion: "normalizar", linea: b.dataset.id } : { accion: "normalizar", servicio: b.dataset.id });
+          toast("Normalizado ✓");
+        }));
+      } catch (e) { console.warn(e); }
+    }
+
+    $("linea").onchange = pintarEstaciones;
+    $("tipo").onchange = () => ($("mensaje").value = mensajeAuto());
+    $("auto-msg").onclick = () => ($("mensaje").value = mensajeAuto());
+    $("enviar-metro").onclick = async () => {
+      await enviar({ accion: "metro", linea: $("linea").value, estado: $("tipo").value, mensaje: $("mensaje").value,
+        estaciones: [...document.querySelectorAll(".est.on")].map((b) => b.dataset.n), minutos: +$("minutos").value || 30 });
+      toast("Alerta de Metro enviada 🚨");
+    };
+    $("enviar-micro").onclick = async () => {
+      if (!$("servicio").value.trim()) return toast("Escribe el número de la micro");
+      await enviar({ accion: "micro", servicio: $("servicio").value, mensaje: $("problema").value });
+      toast("Alerta de micro enviada 🚌");
+    };
+    $("normalizar-todo").onclick = async () => { await enviar({ accion: "normalizar" }); toast("Todo normal ✓"); };
+
+    async function arrancar() {
+      if (!API) { toast("Falta API_URL en config.js"); return; }
+      if (!clave()) return mostrarLogin();
+      try { await cargarRed(); $("login").hidden = true; $("panel").hidden = false; refrescar(); }
+      catch (e) { toast(e.message); }
+    }
+    $("entrar").onclick = () => { try { localStorage.setItem("ms_admin", $("clave").value.trim()); } catch {} arrancar(); };
+    arrancar();
+    setInterval(() => { if (!$("panel").hidden) refrescar(); }, 4000);
+  })();
+  </script>
+</body>
+</html>
