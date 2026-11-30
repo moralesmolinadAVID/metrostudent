@@ -93,7 +93,7 @@ const azar = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n))
 // Corrige textos con doble codificación de metro.cl ("LucÃ­a" -> "Lucía")
 function arreglar(x: unknown): unknown {
   if (typeof x === "string") {
-    if (/[ÃÂ]/.test(x) && [...x].every((c) => c.charCodeAt(0) < 256)) {
+    if (/[\u00C3\u00C2]/.test(x) && [...x].every((c) => c.charCodeAt(0) < 256)) {
       try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from([...x].map((c) => c.charCodeAt(0)))); } catch { return x; }
     }
     return x;
@@ -212,17 +212,26 @@ async function leerMetroCl(): Promise<Linea[]> {
   let texto: string;
   try { texto = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { texto = new TextDecoder("latin1").decode(bytes); }
   const bruto = arreglar(JSON.parse(texto)) as Record<string, Record<string, unknown>>;
+  // metro.cl a veces trae nombres con "�" (carácter roto): se corrigen con la lista de estaciones de OSM
+  const nombreBien = (lid: string, n: string) => {
+    if (!n.includes("\uFFFD")) return n;
+    const patron = new RegExp("^" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\uFFFD/g, ".") + "$", "i");
+    return ESTACIONES.find(([l, nom]) => l === lid && patron.test(nom))?.[1] || n.replace(/\uFFFD/g, "");
+  };
   return Object.entries(bruto).filter(([, v]) => v && typeof v === "object").map(([lid, info]) => {
-    const est = ((info.estaciones as Record<string, unknown>[]) || []);
+    const est = ((info.estaciones as Record<string, unknown>[]) || []).map((e) => ({ ...e, nombre: nombreBien(lid, txt(e.nombre, 80)) }));
     const afectadas = est.filter((e) => String(e.estado ?? "1") !== "1").map((e) => ({
       nombre: txt(e.nombre, 80), estado: txt(e.descripcion_app || e.descripcion, 120), mensaje: txt(e.mensaje, 300),
     }));
+    // Un acceso cerrado no detiene la línea: solo cuenta como falla si la estación o la línea están sin servicio
+    const grave = afectadas.some((a) => !/acceso/i.test(a.estado));
     return {
       id: lid, nombre: NOMBRES[lid] || lid.toUpperCase(),
-      ok: String(info.estado ?? "1") === "1" && !afectadas.length,
+      ok: String(info.estado ?? "1") === "1" && !grave,
       estado: txt(info.mensaje_app, 200), mensaje: txt(info.mensaje, 500),
       estaciones_afectadas: afectadas,
-      estaciones: est.map((e) => ({ nombre: txt(e.nombre, 80), combinacion: txt(e.combinacion, 20), ok: String(e.estado ?? "1") === "1" })),
+      estaciones: est.map((e) => ({ nombre: txt(e.nombre, 80), combinacion: txt(e.combinacion, 20),
+        ok: String(e.estado ?? "1") === "1" || /acceso/i.test(String(e.descripcion_app || e.descripcion || "")) })),
     };
   });
 }
