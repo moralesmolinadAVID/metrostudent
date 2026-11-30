@@ -321,9 +321,11 @@ function aplicarSim(lineas: Linea[], s: Sim): Linea[] {
 }
 
 async function esAdmin(req: Request) {
+  // La base solo guarda la huella SHA-256 de la clave del panel (la clave real queda en el PC del proyecto)
   const k = req.headers.get("x-admin-key") || "";
-  const real = await conf("admin_key");
-  if (!real || k.length < 16 || k !== real) throw new Fallo("Clave del panel incorrecta.", 403);
+  const real = await conf("admin_key_hash");
+  const huella = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k))), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (!real || k.length < 16 || huella !== real) throw new Fallo("Clave del panel incorrecta.", 403);
 }
 
 async function adminEstado() {
