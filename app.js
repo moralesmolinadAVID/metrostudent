@@ -1257,6 +1257,7 @@
       const r = await apiFetch(`/api/metro?c=${idTelefono()}&n=${encodeURIComponent(st.u?.nombre || "")}`, { cache: "no-store" });
       const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error);
       const firmaAnt = firma(); st.metro = j;
+      $("btn-ia").hidden = j.asistente === false; // sin clave de Anthropic, el asistente no se muestra
       const cambio = firmaAnt !== firma();
       actualizarRed(); visibilidadRed(); pintarTicker();
       if (st.rutas.length && cambio) marcarAfectadas();
